@@ -4,13 +4,12 @@ import {
     getPlayerStats,
     getHeroes,
 } from "../controllers/newProfileController";
-import { authMiddleware } from "../middleware/auth";
 
 const router = express.Router();
 
-// Маршруты для профиля пользователя
-router.get("/profile/:steamId", getProfile);
-router.get("/stats/:steamId", getPlayerStats);
+// Define /heroes before /:steamId to avoid route conflicts
 router.get("/heroes", getHeroes);
+router.get("/:steamId", getProfile);
+router.get("/stats/:steamId", getPlayerStats);
 
 export default router;
