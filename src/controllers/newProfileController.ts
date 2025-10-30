@@ -36,7 +36,7 @@ export const getProfile = async (
             ...profile,
             _links: {
                 openDotaProfile: `https://www.opendota.com/players/${profile.profile.account_id}`,
-                matches: `/api/stats/${steamId}`
+                stats: `/api/profile/stats/${steamId}`
             }
         };
 
