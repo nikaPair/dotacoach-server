@@ -1,8 +1,9 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response } from "express";
 import User from "../models/User";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { validationResult } from "express-validator";
+import { formatUserResponse, UserResponse } from "../utils/formatUserResponse";
 
 // JWT секретный ключ - необходимо добавить в .env
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
@@ -10,6 +11,15 @@ const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 // Генерация JWT токена
 const generateToken = (userId: string) => {
     return jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: "7d" });
+};
+
+type AuthSuccessResponse = {
+    token: string;
+    user: UserResponse;
+};
+
+type CurrentUserResponse = {
+    user: UserResponse;
 };
 
 // Регистрация через email/пароль
@@ -45,15 +55,13 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
         // Генерация токена
         const token = generateToken(user._id.toString());
-
-        res.status(201).json({
+        const formattedUser = formatUserResponse(user);
+        const responsePayload: AuthSuccessResponse = {
             token,
-            user: {
-                id: user._id,
-                email: user.email,
-                steamAvatar: user.steamAvatar,
-            },
-        });
+            user: formattedUser,
+        };
+
+        res.status(201).json(responsePayload);
     } catch (error) {
         console.error("Ошибка при регистрации:", error);
         res.status(500).json({ message: "Ошибка сервера" });
@@ -92,16 +100,13 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
         // Генерация токена
         const token = generateToken(user._id.toString());
-
-        res.json({
+        const formattedUser = formatUserResponse(user);
+        const responsePayload: AuthSuccessResponse = {
             token,
-            user: {
-                id: user._id,
-                email: user.email,
-                avatar: user.steamAvatar,
-                name: user.steamDisplayName,
-            },
-        });
+            user: formattedUser,
+        };
+
+        res.json(responsePayload);
     } catch (error) {
         console.error("Ошибка при авторизации:", error);
         res.status(500).json({ message: "Ошибка сервера" });
@@ -145,16 +150,15 @@ export const steamCallback = async (
 
         // Генерация токена (используем ID из MongoDB)
         const token = generateToken(steamUser._id.toString());
+        const formattedUser = formatUserResponse(
+            steamUser,
+            avatarUrl ? { steamAvatar: avatarUrl } : {}
+        );
 
         // Создаем объект с данными авторизации
-        const authData = {
+        const authData: AuthSuccessResponse = {
             token,
-            user: {
-                id: steamUser._id,
-                steamId: steamUser.steamId,
-                steamDisplayName: steamUser.steamDisplayName,
-                steamAvatar: avatarUrl,
-            },
+            user: formattedUser,
         };
 
         console.log("Данные пользователя Steam для авторизации:", authData);
@@ -209,16 +213,11 @@ export const getCurrentUser = async (
         }
 
         // Возвращаем информацию о пользователе без пароля
-        res.json({
-            user: {
-                id: user._id,
-                email: user.email,
-                steamId: user.steamId,
-                steamDisplayName: user.steamDisplayName,
-                steamAvatar: user.steamAvatar,
-                isAdmin: user.isAdmin,
-            },
-        });
+        const responsePayload: CurrentUserResponse = {
+            user: formatUserResponse(user),
+        };
+
+        res.json(responsePayload);
     } catch (error) {
         console.error("Ошибка при получении пользователя:", error);
         res.status(500).json({ message: "Ошибка сервера" });
